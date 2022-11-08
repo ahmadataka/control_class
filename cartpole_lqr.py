@@ -35,6 +35,7 @@ K = np.dot(np.linalg.inv(R),
 env = gym.make('CartPole-v0')
 env.env.seed(1)     # seed for reproducibility
 obs = env.reset()
+reward_total = 0
 
 def apply_state_controller(K, x):
     # feedback controller
@@ -58,8 +59,11 @@ for i in range(1000):
 
     # apply action
     obs, reward, done, _ = env.step(action)
+
+    reward_total = reward_total+reward
     if done:
         print(f'Terminated after {i+1} iterations.')
+        print(reward_total)
         break
 
 env.close()
