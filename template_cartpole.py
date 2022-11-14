@@ -7,17 +7,6 @@ mk = 1.0
 mt = mp+mk
 g = 9.8
 
-# state matrix
-a = g/(lp*(4.0/3 - mp/(mp+mk)))
-A = np.array([[0, 1, 0, 0],
-              [0, 0, a, 0],
-              [0, 0, 0, 1],
-              [0, 0, a, 0]])
-
-# input matrix
-b = -1/(lp*(4.0/3 - mp/(mp+mk)))
-B = np.array([[0], [1/mt], [0], [b]])
-
 # get environment
 env = gym.make('CartPole-v0')
 env.env.seed(1)     # seed for reproducibility
