@@ -29,10 +29,6 @@ np.linalg.matrix_rank(O_mat)
 K = control.acker(A, B, [-1, -1, -2, -2])
 K = np.array(K)
 
-L = control.acker(A, np.transpose(C), [-5, -5, -8, -8])
-L = np.array(L)
-L = np.transpoe(L)
-
 # get environment
 env = gym.make('CartPole-v0')
 env.env.seed(1)     # seed for reproducibility

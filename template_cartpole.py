@@ -26,6 +26,8 @@ for i in range(1000):
     env.render()
     
     # get force direction (action) and force value (force)
+
+    # MODIFY THIS PART, ESPECIALLY "OBS" VARIABLE, DEPENDING ON WHICH VARIABLE IS KNOWN TO YOU
     action, force = apply_state_controller(K, obs)
     
     # absolute value, since 'action' determines the sign, F_min = -10N, F_max = 10N
