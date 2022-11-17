@@ -17,7 +17,7 @@ A = np.array([[0, 1, 0, 0],
 
 # input matrix
 b = -1/(lp*(4.0/3 - mp/(mp+mk)))
-B = np.array([[0], [(1-b)/(mt)], [0], [b/mt]])
+B = np.array([[0], [(1-mp*lp*b/mt)/(mt)], [0], [b/mt]])
 
 # output matrix
 C = np.array([[1, 0, 0, 0]])

@@ -18,13 +18,13 @@ g = 9.8
 # state matrix
 a = g/(lp*(4.0/3 - mp/(mp+mk)))
 A = np.array([[0, 1, 0, 0],
-              [0, 0, a, 0],
+              [0, 0, -mp*lp/mt*a, 0],
               [0, 0, 0, 1],
               [0, 0, a, 0]])
 
 # input matrix
 b = -1/(lp*(4.0/3 - mp/(mp+mk)))
-B = np.array([[0], [1/mt], [0], [b]])
+B = np.array([[0], [(1-mp*lp*b/mt)/(mt)], [0], [b/mt]])
 
 # output matrix
 C = np.array([[1, 0, 0, 0]])
