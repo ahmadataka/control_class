@@ -13,9 +13,11 @@ env.env.seed(1)     # seed for reproducibility
 obs = env.reset()
 reward_total = 0
 
+# ADD SOMETHING HERE
+
 def apply_state_controller(K, x):
     # feedback controller
-    # MODIFY THIS PARTS ONLY
+    # MODIFY THIS PARTS
     u = -np.dot(K, x)   # u = -Kx
     if u > 0:
         return 1, u     # if force_dem > 0 -> move cart right
@@ -27,7 +29,7 @@ for i in range(1000):
     
     # get force direction (action) and force value (force)
 
-    # MODIFY THIS PART, ESPECIALLY "OBS" VARIABLE, DEPENDING ON WHICH VARIABLE IS KNOWN TO YOU
+    # MODIFY THIS PART
     action, force = apply_state_controller(K, obs)
     
     # absolute value, since 'action' determines the sign, F_min = -10N, F_max = 10N

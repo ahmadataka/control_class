@@ -12,13 +12,13 @@ g = 9.8
 # state matrix
 a = g/(lp*(4.0/3 - mp/(mp+mk)))
 A = np.array([[0, 1, 0, 0],
-              [0, 0, a, 0],
+              [0, 0, -mp*lp/mt*a, 0],
               [0, 0, 0, 1],
               [0, 0, a, 0]])
 
 # input matrix
 b = -1/(lp*(4.0/3 - mp/(mp+mk)))
-B = np.array([[0], [1/mt], [0], [b]])
+B = np.array([[0], [(1-b)/(mt)], [0], [b/mt]])
 
 # output matrix
 C = np.array([[1, 0, 0, 0],
@@ -30,7 +30,7 @@ print(np.linalg.matrix_rank(O_mat))
 K = control.place(A, B, [-1, -2, -3, -4])
 K = np.array(K)
 
-L = control.place(np.transpose(A), np.transpose(C), [-5, -10, -15, -20])
+L = control.place(np.transpose(A), np.transpose(C), [-10, -20, -30, -40])
 L = np.array(L)
 L = np.transpose(L)
 
