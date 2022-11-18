@@ -31,6 +31,12 @@ C = np.array([[1, 0, 0, 0]])
 D = np.zeros((1,1))
 
 sys = ss2tf(A, B, C, D)
+
+
+# Try redefining u
+num = (b/(mt))
+denum = (-1, 0, +a)
+sys = TransferFunction(num, denum)
 sys_feedback = feedback(sys)
 print(sys)
 print(sys_feedback)
@@ -38,38 +44,51 @@ print(sys_feedback)
 rlist, klist = rlocus(sys)
 plt.show()
 
+gain_com = TransferFunction((1, -math.sqrt(a)),(1,0))
+print(gain_com)
+sys_com = series(gain_com, sys)
+print(sys_com)
 
 rlist, klist = rlocus(sys_com)
 plt.show()
+
 error_before = 0
 u_before = 0
-theta_t = math.pi/4
+theta_t = 0.0
 dt = 0.05
 gain = 0.2
+observation = env.reset()
 for _ in range(100):
-    print(observation)
-    theta = math.atan2(observation[1],observation[0])
-    print(theta)
+    theta = observation[2]
 
     # Root Locus Controller
-    # error_ = theta_t - theta
-    # delta_error = error_ - error_before
-    # delta_u = gain*(delta_error - math.sqrt(15)*error_*dt)
-    # u = u_before+delta_u
-    
-    # PD Controller
     error_ = theta_t - theta
     delta_error = error_ - error_before
-    u = 5*error_+0.1*delta_error
+    delta_u = u_before*3.972*dt+1/gain*delta_error
+    u = u_before+delta_u
+    
+    # Negative u:
+    if u>0:
+        action = 0
+    else:
+        action = 1
+    
+    force = np.resize(u, (1,1))
 
-    observation, _, terminated, _ = env.step([u])
+    # absolute value, since 'action' determines the sign, F_min = -10N, F_max = 10N
+    abs_force = abs(float(np.clip(force, -10, 10)))
+    
+    # change magnitute of the applied force in CartPole
+    env.env.force_mag = abs_force
+
+    observation, _, terminated, _ = env.step(action)
     
     u_before = u
     error_before = error_
     env.render()
     print(error_)
     print(u)
-    time.sleep(1)
+    time.sleep(dt)
     ## Test
     if terminated:
         print('done')
