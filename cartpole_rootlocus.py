@@ -4,6 +4,9 @@ from control.matlab import *  # MATLAB-like functions
 from matplotlib import pyplot as plt 
 import math
 import time
+from control import input_output_response
+from control.iosys import LinearIOSystem
+
 
 env = gym.make('CartPole-v0')
 env.env.seed(1)     # seed for reproducibility
@@ -44,7 +47,7 @@ print(sys_feedback)
 rlist, klist = rlocus(sys)
 plt.show()
 
-gain_com = TransferFunction((1, -math.sqrt(a)),(1,0))
+gain_com = TransferFunction((1, math.sqrt(a)),(1,10*math.sqrt(a)))
 print(gain_com)
 sys_com = series(gain_com, sys)
 print(sys_com)
@@ -52,21 +55,42 @@ print(sys_com)
 rlist, klist = rlocus(sys_com)
 plt.show()
 
-error_before = 0
-u_before = 0
+gain = 300
+final_sys = feedback(series(gain, sys_com))
+print(final_sys)
+
+(p , z ) = pzmap(final_sys)
+print(p)
+print(z)
+
+
+import scipy
+num, denum = tfdata(series(gain, gain_com))
+A_com, B_com, C_com, D_com = scipy.signal.tf2ss(list(num[0][0]), list(denum[0][0]))
+
+# error_before = 0
+# u_before = 0
+
 theta_t = 0.0
-dt = 0.05
-gain = 0.2
+dt = 0.02
+x = np.array([[0]])
 observation = env.reset()
-for _ in range(100):
+reward_total = 0
+for _ in range(1000):
     theta = observation[2]
 
     # Root Locus Controller
     error_ = theta_t - theta
-    delta_error = error_ - error_before
-    delta_u = u_before*3.972*dt+1/gain*delta_error
-    u = u_before+delta_u
+    error_np = np.array([[error_]])
+    # delta_error = error_ - error_before
+    # delta_u = u_before*3.972*dt+1/gain*delta_error
+    # u = u_before+delta_u
     
+    x_dot = A_com@x+B_com@error_np
+    y_comp = C_com@x+D_com@error_np
+    x = x + x_dot*dt
+    u = y_comp[0,0]
+
     # Negative u:
     if u>0:
         action = 0
@@ -81,16 +105,22 @@ for _ in range(100):
     # change magnitute of the applied force in CartPole
     env.env.force_mag = abs_force
 
-    observation, _, terminated, _ = env.step(action)
+    observation, reward, terminated, _ = env.step(action)
     
     u_before = u
     error_before = error_
     env.render()
-    print(error_)
-    print(u)
+    print("error:", error_)
+    print("input:", u)
+    print("state:", x)
     time.sleep(dt)
+    
+    reward_total = reward_total+reward
+
     ## Test
     if terminated:
         print('done')
+        print(reward_total)
         observation = env.reset()
+        break
 env.close()
