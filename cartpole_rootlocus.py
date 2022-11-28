@@ -182,3 +182,5 @@ if y_ss<0.5*five_degree:
   score = score + 10
 elif y_ss>0.5*five_degree and y_ss<=five_degree:
   score = score + 5
+
+score, OV, peak_time, settling_time, y_min, y_max, y_ss
