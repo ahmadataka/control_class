@@ -1,5 +1,6 @@
 import gym
 import numpy as np
+from continuous_cartpole import ContinuousCartPoleEnv
 
 lp = 0.5
 mp = 0.1
@@ -32,8 +33,9 @@ K = np.dot(np.linalg.inv(R),
            np.dot(B.T, P))
 
 # get environment
-env = gym.make('CartPole-v0')
-env.env.seed(1)     # seed for reproducibility
+# env = gym.make('CartPole-v0')
+env = ContinuousCartPoleEnv()
+# env.env.seed(1)     # seed for reproducibility
 obs = env.reset()
 reward_total = 0
 
@@ -51,20 +53,21 @@ theta_array = []
 T = 0
 dt = 0.02
 
-for i in range(1000):
+for i in range(200):
     env.render()
     
     # get force direction (action) and force value (force)
     action, force = apply_state_controller(K, obs)
     
     # absolute value, since 'action' determines the sign, F_min = -10N, F_max = 10N
-    abs_force = abs(float(np.clip(force, -10, 10)))
+    # abs_force = abs(float(np.clip(force, -10, 10)))
+    force = np.float32(np.clip(force, -10, 10))
     
     # change magnitute of the applied force in CartPole
-    env.env.force_mag = abs_force
+    # env.env.force_mag = abs_force
 
     # apply action
-    obs, reward, done, _ = env.step(action)
+    obs, reward, done, _ = env.step(force)
 
     reward_total = reward_total+reward
 
@@ -75,10 +78,10 @@ for i in range(1000):
     
     if done:
         print(f'Terminated after {i+1} iterations.')
-        print(reward_total)
         break
 
 env.close()
+print(reward_total)
 
 ## Calculate performance
 def perform_calc(y_array,t_array):
@@ -113,8 +116,9 @@ def perform_calc(y_array,t_array):
 theta_array = np.array(theta_array).reshape((len(theta_array),1))
 OV, peak_time, settling_time, y_min, y_max, y_ss= perform_calc(theta_array, np.array(t_array))
 
+score = 0
 if reward_total==200:
-  score = 70
+  score = score+70
 if OV<=30:
   score = score + 10
 elif OV>30 and OV<=50:
