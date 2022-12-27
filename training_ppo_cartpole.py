@@ -10,3 +10,5 @@ env = ContinuousCartPoleEnv()
 
 model = PPO("MlpPolicy", env, verbose=1)
 model.learn(total_timesteps=250000)
+model.save("ppo_pendulum")
+print("Done")
