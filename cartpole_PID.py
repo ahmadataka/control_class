@@ -6,10 +6,10 @@ import math
 import time
 from control import input_output_response
 from control.iosys import LinearIOSystem
+from continuous_cartpole import ContinuousCartPoleEnv
 
-
-env = gym.make('CartPole-v0')
-env.env.seed(1)     # seed for reproducibility
+env = ContinuousCartPoleEnv()
+# env.env.seed(1)     # seed for reproducibility
 obs = env.reset()
 
 lp = 0.5
@@ -84,6 +84,11 @@ print(z)
 Kp = gain
 Kd = Kp*T_d
 Ki = 0
+
+# Kp = 135
+# Kd = 47.5
+# Ki = 96.5
+
 error_before = 0
 integral_error = 0
 
@@ -95,9 +100,10 @@ reward_total = 0
 
 t_array = []
 theta_array = []
+force_array = []
 T = 0
 
-for _ in range(1000):
+for _ in range(200):
     theta = observation[2]
 
     # Root Locus Controller
@@ -111,20 +117,21 @@ for _ in range(1000):
     u = y_comp
 
     # Negative u:
-    if u>0:
-        action = 0
-    else:
-        action = 1
-    
+    # if u>0:
+    #     action = 0
+    # else:
+    #     action = 1
+    u = (-1)*u
     force = np.resize(u, (1,1))
 
     # absolute value, since 'action' determines the sign, F_min = -10N, F_max = 10N
-    abs_force = abs(float(np.clip(force, -10, 10)))
+    # abs_force = abs(float(np.clip(force, -10, 10)))
+    force = np.float32(np.clip(force, -10, 10))
     
     # change magnitute of the applied force in CartPole
-    env.env.force_mag = abs_force
+    # env.env.force_mag = abs_force
 
-    observation, reward, terminated, _ = env.step(action)
+    observation, reward, terminated, _ = env.step(force)
     
     u_before = u
     error_before = error_
@@ -138,6 +145,7 @@ for _ in range(1000):
 
     t_array.append(T)
     theta_array.append(theta)
+    force_array.append(force)
     T = T + dt
     ## Test
     if terminated:
@@ -178,8 +186,13 @@ def perform_calc(y_array,t_array):
 
   return OV, peak_time,settling_time, y_min, y_max, y_ss
 theta_array = np.array(theta_array).reshape((len(theta_array),1))
+t_array = np.array(t_array).reshape((len(t_array),1))
+force_array = np.array(force_array).reshape((len(force_array),1))
+theta_t_array = np.hstack((theta_array,t_array))
+theta_t_array = np.hstack((theta_t_array,force_array))
 OV, peak_time, settling_time, y_min, y_max, y_ss= perform_calc(theta_array, np.array(t_array))
 
+score = 0
 if reward_total==200:
   score = 70
 if OV<=5:
@@ -198,3 +211,7 @@ elif y_ss>0.5*five_degree and y_ss<=five_degree:
   score = score + 5
 
 score, OV, peak_time, settling_time, y_min, y_max, y_ss
+
+np.savetxt('./experiment/cartpole_PID.csv', theta_t_array, delimiter = ",")
+performance = np.array([[score], [OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss]])
+np.savetxt('./experiment/cartpole_PID_performance.csv', performance, delimiter = ",")
