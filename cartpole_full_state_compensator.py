@@ -2,6 +2,7 @@ import gym
 import numpy as np
 import control
 import time 
+from continuous_cartpole import ContinuousCartPoleEnv
 
 lp = 0.5
 mp = 0.1
@@ -35,8 +36,9 @@ L = np.array(L)
 L = np.transpose(L)
 
 # get environment
-env = gym.make('CartPole-v0')
-env.env.seed(1)     # seed for reproducibility
+# env = gym.make('CartPole-v0')
+env = ContinuousCartPoleEnv()
+# env.env.seed(1)     # seed for reproducibility
 obs = env.reset()
 reward_total = 0
 
@@ -60,9 +62,10 @@ def apply_state_controller(K, x):
 # Copy this for scoring
 t_array = []
 theta_array = []
+force_array = []
 T = 0
 
-for i in range(1000):
+for i in range(200):
     env.render()
     
     # get the output only:
@@ -80,19 +83,21 @@ for i in range(1000):
     print("u:", u)
 
     # absolute value, since 'action' determines the sign, F_min = -10N, F_max = 10N
-    abs_force = abs(float(np.clip(force, -10, 10)))
+    # abs_force = abs(float(np.clip(force, -10, 10)))
+    force = np.float32(np.clip(force, -10, 10))
     
     # change magnitute of the applied force in CartPole
-    env.env.force_mag = abs_force
+    # env.env.force_mag = abs_force
 
     # apply action
-    obs, reward, done, _ = env.step(action)
+    obs, reward, done, _ = env.step(force)
 
     reward_total = reward_total+reward
 
     # Copy this for scoring
     t_array.append(T)
     theta_array.append(obs[2])
+    force_array.append(force)
     T = T + delta_t
     
 
@@ -103,6 +108,7 @@ for i in range(1000):
         break
 
 env.close()
+print(reward_total)
 
 ## Calculate performance
 def perform_calc(y_array,t_array):
@@ -135,10 +141,15 @@ def perform_calc(y_array,t_array):
 
   return OV, peak_time,settling_time, y_min, y_max, y_ss
 theta_array = np.array(theta_array).reshape((len(theta_array),1))
+t_array = np.array(t_array).reshape((len(t_array),1))
+force_array = np.array(force_array).reshape((len(force_array),1))
+theta_t_array = np.hstack((theta_array,t_array))
+theta_t_array = np.hstack((theta_t_array,force_array))
 OV, peak_time, settling_time, y_min, y_max, y_ss= perform_calc(theta_array, np.array(t_array))
 
+score = 0
 if reward_total==200:
-  score = 70
+  score = score+70
 if OV<=30:
   score = score + 10
 elif OV>30 and OV<=50:
@@ -155,3 +166,7 @@ elif y_ss>0.5*five_degree and y_ss<=five_degree:
   score = score + 5
 
 score, OV, peak_time, settling_time, y_min, y_max, y_ss
+
+np.savetxt('./experiment/cartpole_state_compensator.csv', theta_t_array, delimiter = ",")
+performance = np.array([[score], [OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss]])
+np.savetxt('./experiment/cartpole_state_compensator_performance.csv', performance, delimiter = ",")

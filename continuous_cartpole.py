@@ -105,7 +105,8 @@ Any further steps are undefined behavior.
         return np.array(self.state), reward, done, {}
 
     def reset(self):
-        self.state = self.np_random.uniform(low=-0.05, high=0.05, size=(4,))
+        # self.state = self.np_random.uniform(low=-0.05, high=0.05, size=(4,))
+        self.state = np.array([0.02454107, 0.00926564, 0.0431398 , 0.00910424])
         self.steps_beyond_done = None
         return np.array(self.state)
 
