@@ -99,17 +99,21 @@ def perform_calc(y_array,t_array):
 #   return OV, peak_time,y_min, y_max, y_ss
 
 OV, peak_time, settling_time, n_set, y_min, y_max, y_ss= perform_calc(theta_ack, t_ack)
-performance = np.array([[OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss]])
+energy = (np.square(force_ack)).sum(0)
+performance = np.array([[OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss], [energy]])
 np.savetxt('./cartpole_state_compensator_performance.csv', performance, delimiter = ",")
 
 OV, peak_time, settling_time, n_set, y_min, y_max, y_ss= perform_calc(theta_pid, t_pid)
-performance = np.array([[OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss]])
+energy = (np.square(force_pid)).sum(0)
+performance = np.array([[OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss], [energy]])
 np.savetxt('./cartpole_PID_performance.csv', performance, delimiter = ",")
 
 OV, peak_time, settling_time, n_set, y_min, y_max, y_ss= perform_calc(theta_ppo, t_ppo)
-performance = np.array([[OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss]])
+energy = (np.square(force_ppo)).sum(0)
+performance = np.array([[OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss], [energy]])
 np.savetxt('./cartpole_PPO_performance.csv', performance, delimiter = ",")
 
 OV, peak_time, settling_time, n_set, y_min, y_max, y_ss= perform_calc(theta_root, t_root)
-performance = np.array([[OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss]])
+energy = (np.square(force_root)).sum(0)
+performance = np.array([[OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss], [energy]])
 np.savetxt('./cartpole_rootlocus_performance.csv', performance, delimiter = ",")
