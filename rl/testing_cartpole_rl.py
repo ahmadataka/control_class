@@ -1,8 +1,16 @@
+from pathlib import Path
+import sys
+
 import numpy as np
 import gym
 # from stable_baselines3 import DDPG
 # from stable_baselines3.common.noise import NormalActionNoise, OrnsteinUhlenbeckActionNoise
 from stable_baselines3 import PPO
+
+ROOT = Path(__file__).resolve().parents[1]
+EXPERIMENT_DIR = ROOT / "experiment"
+MODEL_PATH = ROOT / "models" / "ppo_pendulum"
+sys.path.insert(0, str(ROOT))
 
 from continuous_cartpole import ContinuousCartPoleEnv
 
@@ -11,7 +19,7 @@ observation = env.reset()
 print(observation)
 
 # Load the trained agent
-model = PPO.load("ppo_pendulum", env=env)
+model = PPO.load(MODEL_PATH, env=env)
 # model = DDPG.load("ddpg_pendulum", env=env)
 
 obs = env.reset()
@@ -100,6 +108,6 @@ elif y_ss>0.5*five_degree and y_ss<=five_degree:
 
 score, OV, peak_time, settling_time, y_min, y_max, y_ss
 
-np.savetxt('./experiment/cartpole_PPO.csv', theta_t_array, delimiter = ",")
+np.savetxt(EXPERIMENT_DIR / 'cartpole_PPO.csv', theta_t_array, delimiter = ",")
 performance = np.array([[score], [OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss]])
-np.savetxt('./experiment/cartpole_PPO_performance.csv', performance, delimiter = ",")
+np.savetxt(EXPERIMENT_DIR / 'cartpole_PPO_performance.csv', performance, delimiter = ",")

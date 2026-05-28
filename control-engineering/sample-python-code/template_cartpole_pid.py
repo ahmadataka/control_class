@@ -1,0 +1,165 @@
+import gym
+import numpy as np
+from control.matlab import *  # MATLAB-like functions
+from matplotlib import pyplot as plt 
+import math
+import time
+
+
+env = gym.make('CartPole-v0')
+env.env.seed(1)     # seed for reproducibility
+obs = env.reset()
+
+lp = 0.5
+mp = 0.1
+mk = 1.0
+mt = mp+mk
+g = 9.8
+
+
+# Implement the transfer function here
+# num = ...
+# denum = ....
+# sys = TransferFunction(num, denum)
+
+# Check Root Locus if needed
+rlist, klist = rlocus(sys)
+plt.show()
+
+# MAKE COMPENSATOR HERE BASED ON PID
+# gain_com = TransferFunction(...)
+
+# Combine the Compensator with the Plant
+sys_com = series(gain_com, sys)
+print(sys_com)
+
+# Check the Root Locus again
+rlist, klist = rlocus(sys_com)
+plt.show()
+
+# Find the proper gain
+# gain = ...
+final_sys = feedback(series(gain, sys_com))
+
+# Check the closed-loop poles with the gain
+(p , z ) = pzmap(final_sys)
+print(p)
+print(z)
+
+# Write the final gain (Kp, Kd = Kp*Td, Ki = Ki/Ti)
+Kp = ...
+Kd = ...
+Ki = ...
+
+# FROM HERE, DO NOT MODIFY!
+error_before = 0
+integral_error = 0
+
+theta_t = 0.0
+dt = 0.02
+x = np.array([[0]])
+observation = env.reset()
+reward_total = 0
+
+t_array = []
+theta_array = []
+T = 0
+
+for _ in range(1000):
+    theta = observation[2]
+
+    # Root Locus Controller
+    error_ = theta_t - theta
+    integral_error = integral_error + error_*dt
+    
+    y_comp = Kp*error_+Kd*(error_-error_before)+Ki*(integral_error)
+    u = y_comp
+
+    # Negative u:
+    if u>0:
+        action = 0
+    else:
+        action = 1
+    
+    force = np.resize(u, (1,1))
+
+    # absolute value, since 'action' determines the sign, F_min = -10N, F_max = 10N
+    abs_force = abs(float(np.clip(force, -10, 10)))
+    
+    # change magnitute of the applied force in CartPole
+    env.env.force_mag = abs_force
+
+    observation, reward, terminated, _ = env.step(action)
+    
+    u_before = u
+    error_before = error_
+    env.render()
+    print("error:", error_)
+    print("input:", u)
+    print("state:", x)
+    time.sleep(dt)
+    
+    reward_total = reward_total+reward
+
+    t_array.append(T)
+    theta_array.append(theta)
+    T = T + dt
+    ## Test
+    if terminated:
+        print('done')
+        print(reward_total)
+        observation = env.reset()
+        break
+env.close()
+
+## Calculate performance
+def perform_calc(y_array,t_array):
+  y_max = np.amax(y_array)
+  y_min = np.amin(y_array)
+  y_ss = np.average(y_array[-101:-1] - y_min)
+
+  # Overshoot (in Percentage)
+  OV = ((y_max-y_min)/y_ss - 1)*100
+  if (OV < 1e-6) : OV = 0
+
+  # Peak Time
+  peak_idx = np.argmax(y_array)
+  peak_time = t_array[peak_idx]
+
+  # Settling Time
+  TH = 0.02  # 2 % Criterion
+  y_set = 0
+  n_set = 0
+  n_prev = 0
+  datapoints = len(t_array)
+  for n in range(0,datapoints):
+    if (np.abs(y_array[n,:] - y_min - y_ss) <= TH*y_ss) and (n_prev == 0):
+      y_set = y_array[n,:]
+      n_set = n
+      n_prev = 1
+    elif (np.abs(y_array[n,:] - y_min - y_ss) > TH*y_ss):
+      n_prev = 0
+  settling_time = t_array[n_set]
+
+  return OV, peak_time,settling_time, y_min, y_max, y_ss
+theta_array = np.array(theta_array).reshape((len(theta_array),1))
+OV, peak_time, settling_time, y_min, y_max, y_ss= perform_calc(theta_array, np.array(t_array))
+
+if reward_total==200:
+  score = 70
+if OV<=5:
+  score = score + 10
+elif OV>5 and OV<=10:
+  score = score + 5
+if peak_time<0.1:
+  score = score + 10
+elif peak_time>0.1 and peak_time<=0.5:
+  score = score + 5
+
+five_degree = 0.0436332*2
+if y_ss<0.5*five_degree:
+  score = score + 10
+elif y_ss>0.5*five_degree and y_ss<=five_degree:
+  score = score + 5
+
+score, OV, peak_time, settling_time, y_min, y_max, y_ss

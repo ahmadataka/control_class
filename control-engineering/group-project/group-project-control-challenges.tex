@@ -1,0 +1,151 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\title{Final Group Project Teken 2022\\Inverted Pendulum Control}
+\subtitle{Challenge 1: Root-Locus-Based Compensator\\Challenge 2: PID}
+\author{}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+  \vspace{-0.8em}
+  \begin{center}
+    \includegraphics[width=0.22\linewidth]{assets/control_image1.png}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Plant -- Inverted Pendulum Model}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.58\textwidth}
+      The output of the pendulum is the angle $\theta$ while the input is the force $F$.
+
+      \vspace{0.6em}
+      The transfer function of the pendulum is:
+      \[
+        \frac{\theta(s)}{F(s)} = \frac{c}{s^2 - a}
+      \]
+      where
+      \[
+        b = \frac{1}{l_p \left(\frac{4}{3} - \frac{m_p}{m_p + m_c}\right)},
+        \qquad
+        a = \frac{g}{l_p \left(\frac{4}{3} - \frac{m_p}{m_p + m_c}\right)},
+      \]
+      \[
+        c = \frac{b}{m_p + m_c}.
+      \]
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \begin{center}
+        \includegraphics[width=\linewidth]{assets/control_image2.png}
+      \end{center}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Plant Parameters}
+\begin{itemize}
+  \item Pole length $l_p = 0.5$ m
+  \item Pole mass $m_p = 0.1$ kg
+  \item Cart mass $m_c = 1.0$ kg
+  \item Gravity $g = 9.8$ m/s$^2$
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Sample Code Explanation}
+\small
+The Gym library uses the following command to perform the control:
+\[
+\texttt{obs, reward, done, \_ = env.step(action)}
+\]
+
+\begin{itemize}
+  \item The \texttt{action} is the control signal $u$.
+  \item The \texttt{obs} array returns:
+  \begin{itemize}
+    \item Cart position $x$
+    \item Cart velocity $\dot{x}$
+    \item Pole angle $\theta$
+    \item Pole angular velocity $\dot{\theta}$
+  \end{itemize}
+  \item In this challenge, we only care about the pole angle $\theta$.
+  \item Python example template:
+  \href{https://ugm365-my.sharepoint.com/:u:/g/personal/ahmad_ataka_ar_365_ugm_ac_id/EZzzlEmRObhIuFu98nK8ZfEBYhfpzQufIL4gzHpfmEQWKg?e=gjivGg}{Open SharePoint template link}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Challenge 1 -- Root-Locus-Based Compensator}
+\begin{itemize}
+  \item The root locus of the plant is unstable, so a compensator is needed to modify the overall root locus.
+  \item Implement a compensator to make the system stable.
+  \item You may choose the pole target anywhere you like.
+  \item Minimal success criterion: get a \texttt{reward} value of 200.
+\end{itemize}
+
+\vspace{0.5em}
+\textbf{Clue}
+\begin{itemize}
+  \item Plot the root locus of the initial plant and observe why it is unstable.
+  \item Place the compensator zero and pole so that the new root locus allows all closed-loop poles to become stable.
+  \item Do not cancel the unstable pole by putting the compensator zero exactly at that pole location.
+  \item Exact pole-zero cancellation may work in theory, but it is not reliable in practice.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Challenge 2 -- PID}
+\begin{itemize}
+  \item Control the pendulum using PID.
+  \item Implement the PID controller in your code.
+  \item Use the Ziegler--Nichols method to get an initial guess for the PID parameters.
+  \item Fine tuning is allowed.
+  \item You are free to use P, PD, PI, or PID.
+  \item Minimal success criterion: get a \texttt{reward} value of 200.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Sample Success Video}
+Link to success video (Root-Locus):
+
+\vspace{0.8em}
+\href{https://ugm365-my.sharepoint.com/:v:/g/personal/ahmad_ataka_ar_365_ugm_ac_id/EbYroCj-C9ZBvDb0awifvYoBhiI94Jvqd1dV-eMDscQjxw?e=Q3rOkb}{Open SharePoint success video}
+\end{frame}
+
+\begin{frame}{Final Scoring}
+\begin{itemize}
+  \item If the pendulum stays upright for 200 steps, indicated by a reward of 200 points, you get 70 marks.
+  \item If the overshoot is less than 5\%, add 10 marks.
+  \item If the overshoot is between 5\% and 10\%, add 5 marks.
+  \item If the peak time is less than 0.1 seconds, add 10 marks.
+  \item If the peak time is less than 0.5 seconds, add 5 marks.
+  \item If the steady-state error is less than 0.0436332 radian (2.5 degrees), add 10 marks.
+  \item If the steady-state error is less than 0.0872665 radian (5 degrees), add 5 marks.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Submission Requirements}
+Each group needs to submit the following files by the deadline:
+\begin{itemize}
+  \item A Python code (\texttt{.py}) containing the root-locus-based compensator
+  \item A link to a video demonstrating the cart-pole movement using the root-locus-based compensator
+  \item A Python code (\texttt{.py}) containing PID control
+  \item A link to a video demonstrating the cart-pole movement using PID control
+  \item No report is required
+\end{itemize}
+\end{frame}
+
+\end{document}
