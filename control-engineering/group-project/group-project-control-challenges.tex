@@ -1,7 +1,6 @@
 \documentclass[aspectratio=169]{beamer}
 
 \usetheme{Madrid}
-\usecolortheme{default}
 \setbeamertemplate{navigation symbols}{}
 \setbeamertemplate{footline}[frame number]
 
@@ -11,22 +10,45 @@
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{booktabs}
+\usepackage{xcolor}
 \usepackage{graphicx}
 \usepackage{hyperref}
 
-\title{Final Group Project Teken 2022\\Inverted Pendulum Control}
+\definecolor{UGMBlue}{RGB}{0,56,101}
+\definecolor{UGMGold}{RGB}{189,145,55}
+\definecolor{UGMLight}{RGB}{243,246,250}
+\definecolor{UGMText}{RGB}{31,43,58}
+
+\setbeamercolor{normal text}{fg=UGMText,bg=white}
+\setbeamercolor{structure}{fg=UGMBlue}
+\setbeamercolor{title}{fg=white,bg=UGMBlue}
+\setbeamercolor{subtitle}{fg=UGMGold}
+\setbeamercolor{frametitle}{fg=white,bg=UGMBlue}
+\setbeamercolor{framesubtitle}{fg=UGMGold}
+\setbeamercolor{titlelike}{fg=white,bg=UGMBlue}
+\setbeamercolor{block title}{fg=white,bg=UGMBlue}
+\setbeamercolor{block body}{fg=UGMText,bg=UGMLight}
+\setbeamercolor{item projected}{fg=white,bg=UGMGold}
+\setbeamercolor{section in toc}{fg=UGMBlue}
+\setbeamercolor{footline}{fg=white,bg=UGMBlue}
+
+\setbeamerfont{title}{series=\bfseries}
+\setbeamerfont{frametitle}{series=\bfseries}
+\setbeamerfont{block title}{series=\bfseries}
+
+\title{Final Group Project Teken 2026\\Inverted Pendulum Control}
 \subtitle{Challenge 1: Root-Locus-Based Compensator\\Challenge 2: PID}
-\author{}
+\author{Department of Electrical Engineering and Information Technology}
 \date{}
 
 \begin{document}
 
 \begin{frame}
   \titlepage
-  \vspace{-0.8em}
-  \begin{center}
-    \includegraphics[width=0.22\linewidth]{assets/control_image1.png}
-  \end{center}
+  \vspace{-0.5em}
+  \begin{beamercolorbox}[wd=\linewidth,sep=0.8em,center]{block body}
+    \textbf{Universitas Gadjah Mada} \hspace{1em} Teknik Kendali
+  \end{beamercolorbox}
 \end{frame}
 
 \begin{frame}{Plant -- Inverted Pendulum Model}
@@ -67,7 +89,7 @@
 \end{itemize}
 \end{frame}
 
-\begin{frame}[fragile]{Sample Code Explanation}
+\begin{frame}[fragile]{Starter Template}
 \small
 The Gym library uses the following command to perform the control:
 \[
@@ -84,36 +106,53 @@ The Gym library uses the following command to perform the control:
     \item Pole angular velocity $\dot{\theta}$
   \end{itemize}
   \item In this challenge, we only care about the pole angle $\theta$.
-  \item Local starter files in this repository:
-  \begin{itemize}
-    \item \texttt{control-engineering/sample-python-code/template\_cartpole\_classic.py}
-    \item \texttt{control-engineering/sample-python-code/template\_cartpole\_pid.py}
-  \end{itemize}
+  \item Use the file \texttt{student\_controller\_template.py}.
+  \item The template already provides the model, simulation loop, plots, and state logging over time.
+  \item Your main job is to complete the controller design section.
 \end{itemize}
 \end{frame}
 
 \begin{frame}{Challenge 1 -- Root-Locus-Based Compensator}
+\small
+\begin{block}{Task}
 \begin{itemize}
-  \item The root locus of the plant is unstable, so a compensator is needed to modify the overall root locus.
-  \item Implement a compensator to make the system stable.
-  \item You may choose the pole target anywhere you like.
+  \item The root locus of the plant is unstable, so a compensator is needed to reshape the closed-loop poles.
+  \item Implement a classical compensator to make the inverted pendulum stable.
+  \item Use the student template in \texttt{compensator} mode.
   \item Minimal success criterion: get a \texttt{reward} value of 200.
 \end{itemize}
+\end{block}
 
-\vspace{0.5em}
-\textbf{Clue}
+\begin{block}{Suggested Starting Point}
 \begin{itemize}
-  \item Plot the root locus of the initial plant and observe why it is unstable.
-  \item Place the compensator zero and pole so that the new root locus allows all closed-loop poles to become stable.
-  \item Do not cancel the unstable pole by putting the compensator zero exactly at that pole location.
-  \item Exact pole-zero cancellation may work in theory, but it is not reliable in practice.
+  \item Plot the root locus of the original plant and identify why the unstable branch is a problem.
+  \item Start by choosing three values only: compensator zero, compensator pole, and scalar gain.
+  \item Test the result, inspect the state plots, then revise the pole-zero placement.
 \end{itemize}
+\end{block}
+\end{frame}
+
+\begin{frame}{Challenge 1 -- Practical Clues}
+\small
+\begin{block}{Design Hints}
+\begin{itemize}
+  \item Place the compensator zero and pole so the new root locus can move all closed-loop poles into the stable region.
+  \item Avoid putting the compensator zero exactly on the unstable plant pole.
+  \item In the template, the parameter $a$ is important because the open-loop unstable poles are related to $\pm\sqrt{a}$.
+  \item Exact pole-zero cancellation may look attractive in theory, but it is usually not robust in practice.
+\end{itemize}
+\end{block}
+
+\begin{alertblock}{Remember}
+The template already handles the controller realization. Your design job is to choose a sensible zero, pole, and gain.
+\end{alertblock}
 \end{frame}
 
 \begin{frame}{Challenge 2 -- PID}
 \begin{itemize}
   \item Control the pendulum using PID.
   \item Implement the PID controller in your code.
+  \item Use the student template in \texttt{pid} mode.
   \item Use the Ziegler--Nichols method to get an initial guess for the PID parameters.
   \item Fine tuning is allowed.
   \item You are free to use P, PD, PI, or PID.
@@ -121,30 +160,60 @@ The Gym library uses the following command to perform the control:
 \end{itemize}
 \end{frame}
 
+\begin{frame}{How To Start: PID}
+\begin{itemize}
+  \item Set \texttt{CONTROLLER\_MODE = "pid"} in the student template.
+  \item In \texttt{pid\_controller(...)}, read the pole angle error and its rate of change.
+  \item Choose initial values for $K_p$, $K_d$, and optionally $K_i$.
+  \item Write the control signal equation yourself using error, error derivative, and integral error.
+  \item Run the code, inspect reward and state plots, then tune the gains.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{How To Start: Classical Compensator}
+\begin{itemize}
+  \item Set \texttt{CONTROLLER\_MODE = "compensator"} in the student template.
+  \item In \texttt{choose\_compensator\_parameters(...)}, choose a compensator zero, pole, and scalar gain.
+  \item The template will convert that compensator into a controller state equation automatically.
+  \item Run the code, inspect reward and state plots, then adjust zero, pole, and gain.
+\end{itemize}
+\end{frame}
+
 \begin{frame}{Sample Success Video}
-Link to success video (Root-Locus):
+Sample success files:
 
 \vspace{0.8em}
-\href{https://ugm365-my.sharepoint.com/:v:/g/personal/ahmad_ataka_ar_365_ugm_ac_id/EbYroCj-C9ZBvDb0awifvYoBhiI94Jvqd1dV-eMDscQjxw?e=Q3rOkb}{Open SharePoint success video}
+\begin{itemize}
+  \item \texttt{template\_cartpole\_classic.gif}
+  \item \texttt{template\_cartpole\_pid.gif}
+\end{itemize}
 \end{frame}
 
 \begin{frame}{Submission Requirements}
 Each group needs to submit the following files by the deadline:
 \begin{itemize}
   \item A Python code (\texttt{.py}) containing the root-locus-based compensator
-  \item A link to a video demonstrating the cart-pole movement using the root-locus-based compensator
+  \item A GIF file demonstrating the cart-pole movement using the root-locus-based compensator
   \item A Python code (\texttt{.py}) containing PID control
-  \item A link to a video demonstrating the cart-pole movement using PID control
+  \item A GIF file demonstrating the cart-pole movement using PID control
   \item No report is required
 \end{itemize}
 \end{frame}
 
 \begin{frame}{Implementation Notes}
 \begin{itemize}
-  \item The provided starter files are runnable baselines, not final answers.
+  \item The student template is the main file to use for the project.
+  \item The main files to share for this project are:
+  \begin{itemize}
+    \item \texttt{group-project-control-challenges.pdf}
+    \item \texttt{student\_controller\_template.py}
+    \item \texttt{template\_cartpole\_classic.gif}
+    \item \texttt{template\_cartpole\_pid.gif}
+  \end{itemize}
   \item Students are expected to tune the controller parameters and explain their design choices.
-  \item The most important variables to inspect are pole angle $\theta$, control input $u$, and total reward.
-  \item Recommended Python packages: \texttt{gym}, \texttt{numpy}, \texttt{control}, \texttt{matplotlib}, and \texttt{scipy}.
+  \item The most important variables to inspect are pole angle $\theta$, control input $u$, total reward, and full state trajectories over time.
+  \item Recommended Python packages: \texttt{gym} or \texttt{gymnasium}, \texttt{numpy}, \texttt{control}, \texttt{matplotlib}, and \texttt{scipy}.
+  \item A good workflow is: choose controller structure, run, inspect plots, tune, and repeat.
 \end{itemize}
 \end{frame}
 

@@ -1,19 +1,21 @@
 """Starter template for Challenge 2: PID control.
 
-This file gives students a working baseline PD/PID-style loop for Gym's
-classic CartPole environment. The main quantities to tune are Kp, Kd, and Ki.
+This file is a working reference implementation for a PD/PID-style loop on
+Gym's classic CartPole environment. The main quantities to tune are Kp, Kd, and Ki.
 """
 
 import math
 import time
+from pathlib import Path
 
 try:
     import numpy as np
     from control.matlab import TransferFunction, feedback, pzmap, rlocus, series
     from matplotlib import pyplot as plt
+    from PIL import Image
 except ImportError as exc:
     raise SystemExit(
-        "Missing dependency. Please install: gym, numpy, control, matplotlib, scipy"
+        "Missing dependency. Please install: gym, numpy, control, matplotlib, scipy, pillow"
     ) from exc
 
 try:
@@ -28,10 +30,11 @@ MC = 1.0
 G = 9.8
 DT = 0.02
 MAX_FORCE = 10.0
+OUTPUT_DIR = Path(__file__).resolve().parent / "generated-plots"
 
 
-def make_env():
-    env = gym.make("CartPole-v1")
+def make_env(render_mode=None):
+    env = gym.make("CartPole-v1", render_mode=render_mode)
     try:
         env.reset(seed=1)
     except TypeError:
@@ -102,8 +105,24 @@ def evaluate_response(theta_values, time_values):
     }
 
 
-def run_controller(render=False, sleep_time=0.0, max_steps=200):
-    env = make_env()
+def save_gif(frames, output_path, duration_ms=40):
+    if not frames:
+        return None
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    pil_frames = [Image.fromarray(frame) for frame in frames]
+    pil_frames[0].save(
+        output_path,
+        save_all=True,
+        append_images=pil_frames[1:],
+        duration=duration_ms,
+        loop=0,
+    )
+    return output_path
+
+
+def run_controller(render=False, sleep_time=0.0, max_steps=200, save_gif_output=True):
+    render_mode = "rgb_array" if save_gif_output else None
+    env = make_env(render_mode=render_mode)
     observation = reset_env(env)
 
     plant, a_value = pendulum_plant()
@@ -123,8 +142,10 @@ def run_controller(render=False, sleep_time=0.0, max_steps=200):
     integral_error = 0.0
 
     time_values = []
+    state_values = []
     theta_values = []
     force_values = []
+    frames = []
     total_reward = 0.0
 
     for step in range(max_steps):
@@ -142,11 +163,13 @@ def run_controller(render=False, sleep_time=0.0, max_steps=200):
 
         total_reward += reward
         time_values.append(step * DT)
+        state_values.append(np.asarray(observation, dtype=float))
         theta_values.append(theta)
         force_values.append(control_signal)
+        if save_gif_output:
+            frames.append(env.render())
 
         if render:
-            env.render()
             if sleep_time > 0:
                 time.sleep(sleep_time)
 
@@ -155,14 +178,19 @@ def run_controller(render=False, sleep_time=0.0, max_steps=200):
 
     env.close()
     metrics = evaluate_response(theta_values, time_values)
+    gif_path = None
+    if save_gif_output:
+        gif_path = save_gif(frames, OUTPUT_DIR / "template_cartpole_pid.gif")
     return {
         "reward": total_reward,
         "time": np.asarray(time_values),
+        "state": np.asarray(state_values),
         "theta": np.asarray(theta_values),
         "force": np.asarray(force_values),
         "metrics": metrics,
         "plant": plant,
         "pid_tf": pid_tf,
+        "gif_path": str(gif_path) if gif_path else None,
     }
 
 
@@ -176,8 +204,33 @@ def plot_root_locus(plant, pid_tf):
     plt.show()
 
 
+def plot_states(result):
+    states = result["state"]
+    if len(states) == 0:
+        return
+
+    time_values = result["time"]
+    labels = [
+        "Cart Position x",
+        "Cart Velocity x_dot",
+        "Pole Angle theta",
+        "Pole Angular Velocity theta_dot",
+    ]
+
+    fig, axes = plt.subplots(4, 1, figsize=(8, 8), sharex=True)
+    for idx, label in enumerate(labels):
+        axes[idx].plot(time_values, states[:, idx])
+        axes[idx].set_ylabel(label)
+        axes[idx].grid(True)
+    axes[-1].set_xlabel("Time (s)")
+    fig.tight_layout()
+    plt.show()
+
+
 if __name__ == "__main__":
-    result = run_controller(render=False)
+    result = run_controller(render=False, save_gif_output=True)
     print(f"Reward: {result['reward']:.0f}")
     print("Metrics:", result["metrics"])
+    print("GIF:", result["gif_path"])
     plot_root_locus(result["plant"], result["pid_tf"])
+    plot_states(result)
