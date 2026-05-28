@@ -1,9 +1,10 @@
 # Control Class Repository
 
-This repository is organized around the cart-pole control examples, experiments, and course materials.
+This repository is organized around the cart-pole control examples, experiments, and course materials. The shared environment remains at the repo root as `continuous_cartpole.py` so tests and scripts can import it consistently.
 
 ## Structure
 
+- `controllers/`: main controller implementations and control-analysis scripts
 - `control-engineering/`: course-facing material kept as prepared for the control engineering project
 - `experiment/`: generated experiment outputs and plotting utilities
 - `rl/`: reinforcement learning training and evaluation scripts

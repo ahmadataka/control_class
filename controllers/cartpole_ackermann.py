@@ -1,6 +1,14 @@
+from pathlib import Path
+import sys
+
 import gym
 import numpy as np
 import control
+
+ROOT = Path(__file__).resolve().parents[1]
+EXPERIMENT_DIR = ROOT / "experiment"
+sys.path.insert(0, str(ROOT))
+
 from continuous_cartpole import ContinuousCartPoleEnv
 
 lp = 0.5
@@ -142,6 +150,6 @@ elif y_ss>0.5*five_degree and y_ss<=five_degree:
 
 score, OV, peak_time, settling_time, y_min, y_max, y_ss
 
-np.savetxt('./experiment/cartpole_ackermann.csv', theta_t_array, delimiter = ",")
+np.savetxt(EXPERIMENT_DIR / 'cartpole_ackermann.csv', theta_t_array, delimiter = ",")
 performance = np.array([[score], [OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss]])
-np.savetxt('./experiment/cartpole_ackermann_performance.csv', performance, delimiter = ",")
+np.savetxt(EXPERIMENT_DIR / 'cartpole_ackermann_performance.csv', performance, delimiter = ",")

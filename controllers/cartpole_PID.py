@@ -1,3 +1,6 @@
+from pathlib import Path
+import sys
+
 import gym
 import numpy as np
 from control.matlab import *  # MATLAB-like functions
@@ -6,6 +9,11 @@ import math
 import time
 from control import input_output_response
 from control.iosys import LinearIOSystem
+
+ROOT = Path(__file__).resolve().parents[1]
+EXPERIMENT_DIR = ROOT / "experiment"
+sys.path.insert(0, str(ROOT))
+
 from continuous_cartpole import ContinuousCartPoleEnv
 
 env = ContinuousCartPoleEnv()
@@ -47,7 +55,24 @@ print(sys_feedback)
 rlist, klist = rlocus(sys)
 plt.show()
 
-gain_com = TransferFunction((1, math.sqrt(a)),(1,10*math.sqrt(a)))
+
+## PID
+## Target zeros, complex:
+# sigma = math.sqrt(a)
+# omega = 1.0
+# Kp = 1.0
+# T_d = 1.0/(2*sigma)
+# T_i = 1.0/(T_d*(sigma**2+omega**2))
+# gain_com = TransferFunction((1, 1.0/T_d, 1.0/(T_i*T_d)),(1.0/T_d,0))
+
+## Target zeros, real:
+## PD
+sigma_1 = 0.0
+sigma_2 = math.sqrt(a)
+Kp = 1.0
+T_d = 1.0/(sigma_1+sigma_2)
+gain_com = TransferFunction((1, 1.0/T_d, 0),(1.0/T_d,0))
+
 print(gain_com)
 sys_com = series(gain_com, sys)
 print(sys_com)
@@ -55,7 +80,7 @@ print(sys_com)
 rlist, klist = rlocus(sys_com)
 plt.show()
 
-gain = 300
+gain = 30
 final_sys = feedback(series(gain, sys_com))
 print(final_sys)
 
@@ -64,12 +89,16 @@ print(p)
 print(z)
 
 
-import scipy
-num, denum = tfdata(series(gain, gain_com))
-A_com, B_com, C_com, D_com = scipy.signal.tf2ss(list(num[0][0]), list(denum[0][0]))
+Kp = gain
+Kd = Kp*T_d
+Ki = 0
 
-# error_before = 0
-# u_before = 0
+# Kp = 135
+# Kd = 47.5
+# Ki = 96.5
+
+error_before = 0
+integral_error = 0
 
 theta_t = 0.0
 dt = 0.02
@@ -87,15 +116,13 @@ for _ in range(200):
 
     # Root Locus Controller
     error_ = theta_t - theta
-    error_np = np.array([[error_]])
+    integral_error = integral_error + error_*dt
     # delta_error = error_ - error_before
     # delta_u = u_before*3.972*dt+1/gain*delta_error
     # u = u_before+delta_u
     
-    x_dot = A_com@x+B_com@error_np
-    y_comp = C_com@x+D_com@error_np
-    x = x + x_dot*dt
-    u = y_comp[0,0]
+    y_comp = Kp*error_+Kd*(error_-error_before)+Ki*(integral_error)
+    u = y_comp
 
     # Negative u:
     # if u>0:
@@ -193,6 +220,6 @@ elif y_ss>0.5*five_degree and y_ss<=five_degree:
 
 score, OV, peak_time, settling_time, y_min, y_max, y_ss
 
-np.savetxt('./experiment/cartpole_rootlocus.csv', theta_t_array, delimiter = ",")
+np.savetxt(EXPERIMENT_DIR / 'cartpole_PID.csv', theta_t_array, delimiter = ",")
 performance = np.array([[score], [OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss]])
-np.savetxt('./experiment/cartpole_rootlocus_performance.csv', performance, delimiter = ",")
+np.savetxt(EXPERIMENT_DIR / 'cartpole_PID_performance.csv', performance, delimiter = ",")

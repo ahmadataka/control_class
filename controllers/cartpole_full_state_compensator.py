@@ -1,16 +1,16 @@
+from pathlib import Path
+import sys
+
 import gym
 import numpy as np
-from control.matlab import *  # MATLAB-like functions
-from matplotlib import pyplot as plt 
-import math
-import time
-from control import input_output_response
-from control.iosys import LinearIOSystem
-from continuous_cartpole import ContinuousCartPoleEnv
+import control
+import time 
 
-env = ContinuousCartPoleEnv()
-# env.env.seed(1)     # seed for reproducibility
-obs = env.reset()
+ROOT = Path(__file__).resolve().parents[1]
+EXPERIMENT_DIR = ROOT / "experiment"
+sys.path.insert(0, str(ROOT))
+
+from continuous_cartpole import ContinuousCartPoleEnv
 
 lp = 0.5
 mp = 0.1
@@ -30,99 +30,65 @@ b = -1/(lp*(4.0/3 - mp/(mp+mk)))
 B = np.array([[0], [(1-mp*lp*b/mt)/(mt)], [0], [b/mt]])
 
 # output matrix
-C = np.array([[1, 0, 0, 0]])
-D = np.zeros((1,1))
+C = np.array([[1, 0, 0, 0],
+                [0, 0, 1, 0]])
 
-sys = ss2tf(A, B, C, D)
+O_mat = np.vstack((C, C@A, C@A@A, C@A@A@A))
+print(np.linalg.matrix_rank(O_mat))
 
+K = control.place(A, B, [-1, -2, -3, -4])
+K = np.array(K)
 
-# Try redefining u
-num = (b/(mt))
-denum = (-1, 0, +a)
-sys = TransferFunction(num, denum)
-sys_feedback = feedback(sys)
-print(sys)
-print(sys_feedback)
+L = control.place(np.transpose(A), np.transpose(C), [-10, -20, -30, -40])
+L = np.array(L)
+L = np.transpose(L)
 
-rlist, klist = rlocus(sys)
-plt.show()
-
-
-## PID
-## Target zeros, complex:
-# sigma = math.sqrt(a)
-# omega = 1.0
-# Kp = 1.0
-# T_d = 1.0/(2*sigma)
-# T_i = 1.0/(T_d*(sigma**2+omega**2))
-# gain_com = TransferFunction((1, 1.0/T_d, 1.0/(T_i*T_d)),(1.0/T_d,0))
-
-## Target zeros, real:
-## PD
-sigma_1 = 0.0
-sigma_2 = math.sqrt(a)
-Kp = 1.0
-T_d = 1.0/(sigma_1+sigma_2)
-gain_com = TransferFunction((1, 1.0/T_d, 0),(1.0/T_d,0))
-
-print(gain_com)
-sys_com = series(gain_com, sys)
-print(sys_com)
-
-rlist, klist = rlocus(sys_com)
-plt.show()
-
-gain = 30
-final_sys = feedback(series(gain, sys_com))
-print(final_sys)
-
-(p , z ) = pzmap(final_sys)
-print(p)
-print(z)
-
-
-Kp = gain
-Kd = Kp*T_d
-Ki = 0
-
-# Kp = 135
-# Kd = 47.5
-# Ki = 96.5
-
-error_before = 0
-integral_error = 0
-
-theta_t = 0.0
-dt = 0.02
-x = np.array([[0]])
-observation = env.reset()
+# get environment
+# env = gym.make('CartPole-v0')
+env = ContinuousCartPoleEnv()
+# env.env.seed(1)     # seed for reproducibility
+obs = env.reset()
 reward_total = 0
 
+# Initialize x_hat
+x_hat = np.array([[0],
+                [0],
+                [0],
+                [0]])
+u = np.array([[0]])
+delta_t = 0.02
+
+def apply_state_controller(K, x):
+    # feedback controller
+    u = -np.dot(K, x)   # u = -Kx
+    # print(u)
+    if u > 0:
+        return 1, u     # if force_dem > 0 -> move cart right
+    else:
+        return 0, u     # if force_dem <= 0 -> move cart left
+
+# Copy this for scoring
 t_array = []
 theta_array = []
 force_array = []
 T = 0
 
-for _ in range(200):
-    theta = observation[2]
-
-    # Root Locus Controller
-    error_ = theta_t - theta
-    integral_error = integral_error + error_*dt
-    # delta_error = error_ - error_before
-    # delta_u = u_before*3.972*dt+1/gain*delta_error
-    # u = u_before+delta_u
+for i in range(200):
+    env.render()
     
-    y_comp = Kp*error_+Kd*(error_-error_before)+Ki*(integral_error)
-    u = y_comp
+    # get the output only:
+    y = np.array([[obs[0]], [obs[2]]])
+    
+    #observer
+    x_hat_dot = A@x_hat + B@u + L@(y-C@x_hat)
+    x_hat = x_hat + x_hat_dot*delta_t
+    print("x_hat:", x_hat)
+    print("obs:", obs)
+    # get force direction (action) and force value (force)
 
-    # Negative u:
-    # if u>0:
-    #     action = 0
-    # else:
-    #     action = 1
-    u = (-1)*u
-    force = np.resize(u, (1,1))
+    action, force = apply_state_controller(K, x_hat)
+    u = np.resize(force, (1,1))
+    print("u:", u)
 
     # absolute value, since 'action' determines the sign, F_min = -10N, F_max = 10N
     # abs_force = abs(float(np.clip(force, -10, 10)))
@@ -131,29 +97,26 @@ for _ in range(200):
     # change magnitute of the applied force in CartPole
     # env.env.force_mag = abs_force
 
-    observation, reward, terminated, _ = env.step(force)
-    
-    u_before = u
-    error_before = error_
-    env.render()
-    print("error:", error_)
-    print("input:", u)
-    print("state:", x)
-    time.sleep(dt)
-    
+    # apply action
+    obs, reward, done, _ = env.step(force)
+
     reward_total = reward_total+reward
 
+    # Copy this for scoring
     t_array.append(T)
-    theta_array.append(theta)
+    theta_array.append(obs[2])
     force_array.append(force)
-    T = T + dt
-    ## Test
-    if terminated:
-        print('done')
+    T = T + delta_t
+    
+
+    time.sleep(delta_t)
+    if done:
+        print(f'Terminated after {i+1} iterations.')
         print(reward_total)
-        observation = env.reset()
         break
+
 env.close()
+print(reward_total)
 
 ## Calculate performance
 def perform_calc(y_array,t_array):
@@ -194,10 +157,10 @@ OV, peak_time, settling_time, y_min, y_max, y_ss= perform_calc(theta_array, np.a
 
 score = 0
 if reward_total==200:
-  score = 70
-if OV<=5:
+  score = score+70
+if OV<=30:
   score = score + 10
-elif OV>5 and OV<=10:
+elif OV>30 and OV<=50:
   score = score + 5
 if peak_time<0.1:
   score = score + 10
@@ -212,6 +175,6 @@ elif y_ss>0.5*five_degree and y_ss<=five_degree:
 
 score, OV, peak_time, settling_time, y_min, y_max, y_ss
 
-np.savetxt('./experiment/cartpole_PID.csv', theta_t_array, delimiter = ",")
+np.savetxt(EXPERIMENT_DIR / 'cartpole_state_compensator.csv', theta_t_array, delimiter = ",")
 performance = np.array([[score], [OV],[peak_time], [settling_time], [y_min], [y_max], [y_ss]])
-np.savetxt('./experiment/cartpole_PID_performance.csv', performance, delimiter = ",")
+np.savetxt(EXPERIMENT_DIR / 'cartpole_state_compensator_performance.csv', performance, delimiter = ",")
