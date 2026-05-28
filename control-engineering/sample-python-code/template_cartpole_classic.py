@@ -1,105 +1,200 @@
-import gym
-import numpy as np
-from control.matlab import *  # MATLAB-like functions
-from matplotlib import pyplot as plt 
+"""Starter template for Challenge 1: root-locus-based compensator.
+
+This file is meant to be edited by students. It already contains:
+- the inverted-pendulum transfer function,
+- a baseline compensator structure,
+- a simulation loop for Gym's classic CartPole environment, and
+- simple performance metrics.
+
+Students should mainly tune the compensator zero/pole and scalar gain.
+"""
+
 import math
 import time
 
+try:
+    import numpy as np
+    from control.matlab import TransferFunction, feedback, pzmap, rlocus, series
+    from matplotlib import pyplot as plt
+except ImportError as exc:
+    raise SystemExit(
+        "Missing dependency. Please install: gym, numpy, control, matplotlib, scipy"
+    ) from exc
 
-env = gym.make('CartPole-v0')
-env.env.seed(1)     # seed for reproducibility
-obs = env.reset()
-
-lp = 0.5
-mp = 0.1
-mk = 1.0
-mt = mp+mk
-g = 9.8
-
-
-# Implement the transfer function here
-# num = ...
-# denum = ....
-# sys = TransferFunction(num, denum)
-
-# Check Root Locus if needed
-rlist, klist = rlocus(sys)
-plt.show()
-
-# MAKE COMPENSATOR HERE BASED ON ROOT LOCUS
-# gain_com = TransferFunction(...)
-
-# Combine the Compensator with the Plant
-sys_com = series(gain_com, sys)
-print(sys_com)
-
-# Check the Root Locus again
-rlist, klist = rlocus(sys_com)
-plt.show()
-
-# Find the proper gain
-# gain = ...
-final_sys = feedback(series(gain, sys_com))
-
-# Check the closed-loop poles with the gain
-(p , z ) = pzmap(final_sys)
-print(p)
-print(z)
+try:
+    import gym
+except ImportError:
+    import gymnasium as gym
 
 
-# FROM HERE, DO NOT MODIFY!
-import scipy
-num, denum = tfdata(series(gain, gain_com))
-A_com, B_com, C_com, D_com = scipy.signal.tf2ss(list(num[0][0]), list(denum[0][0]))
+LP = 0.5
+MP = 0.1
+MC = 1.0
+G = 9.8
+DT = 0.02
+MAX_FORCE = 10.0
 
 
-theta_t = 0.0
-dt = 0.02
-x = np.array([[0]])
-observation = env.reset()
-reward_total = 0
-for _ in range(1000):
-    theta = observation[2]
+def make_env():
+    env = gym.make("CartPole-v1")
+    try:
+        env.reset(seed=1)
+    except TypeError:
+        env.seed(1)
+    return env
 
-    # Root Locus Controller
-    error_ = theta_t - theta
-    error_np = np.array([[error_]])
-    
-    x_dot = A_com@x+B_com@error_np
-    y_comp = C_com@x+D_com@error_np
-    x = x + x_dot*dt
-    u = y_comp[0,0]
 
-    # Negative u:
-    if u>0:
-        action = 0
-    else:
-        action = 1
-    
-    force = np.resize(u, (1,1))
+def reset_env(env):
+    result = env.reset()
+    if isinstance(result, tuple):
+        return result[0]
+    return result
 
-    # absolute value, since 'action' determines the sign, F_min = -10N, F_max = 10N
-    abs_force = abs(float(np.clip(force, -10, 10)))
-    
-    # change magnitute of the applied force in CartPole
-    env.env.force_mag = abs_force
 
-    observation, reward, terminated, _ = env.step(action)
-    
-    u_before = u
-    error_before = error_
-    env.render()
-    print("error:", error_)
-    print("input:", u)
-    print("state:", x)
-    time.sleep(dt)
-    
-    reward_total = reward_total+reward
+def step_env(env, action):
+    result = env.step(action)
+    if len(result) == 5:
+        obs, reward, terminated, truncated, info = result
+        done = terminated or truncated
+        return obs, reward, done, info
+    obs, reward, done, info = result
+    return obs, reward, done, info
 
-    ## Test
-    if terminated:
-        print('done')
-        print(reward_total)
-        observation = env.reset()
-        break
-env.close()
+
+def pendulum_plant():
+    """Return the linearized plant G(s)=theta(s)/F(s)."""
+    a = G / (LP * (4.0 / 3.0 - MP / (MP + MC)))
+    b = -1.0 / (LP * (4.0 / 3.0 - MP / (MP + MC)))
+    c = b / (MP + MC)
+    return TransferFunction([c], [1.0, 0.0, -a]), a
+
+
+def make_compensator(a_value):
+    """Baseline lead compensator.
+
+    Students can tune `zero_location`, `pole_location`, and `gain`.
+    """
+    zero_location = 5.0 * math.sqrt(a_value)
+    pole_location = 12.0 * math.sqrt(a_value)
+    compensator = TransferFunction([1.0, zero_location], [1.0, pole_location])
+    gain = 40.0
+    return compensator, gain
+
+
+def build_controller_state(compensated_system):
+    num, den = compensated_system.num[0][0], compensated_system.den[0][0]
+    # scipy is only needed here, so we keep the import local.
+    from scipy.signal import tf2ss
+
+    A_comp, B_comp, C_comp, D_comp = tf2ss(num, den)
+    return (
+        np.asarray(A_comp, dtype=float),
+        np.asarray(B_comp, dtype=float),
+        np.asarray(C_comp, dtype=float),
+        np.asarray(D_comp, dtype=float),
+    )
+
+
+def evaluate_response(theta_values, time_values):
+    theta_values = np.asarray(theta_values, dtype=float).reshape(-1)
+    time_values = np.asarray(time_values, dtype=float).reshape(-1)
+    if len(theta_values) < 3:
+        return {
+            "peak_angle_deg": 0.0,
+            "peak_time": 0.0,
+            "steady_state_error_deg": math.degrees(float(abs(theta_values[-1]))) if len(theta_values) else 0.0,
+        }
+
+    theta_abs = np.abs(theta_values)
+    peak_idx = int(np.argmax(theta_abs))
+    peak_value = float(theta_abs[peak_idx])
+    steady_state_error = float(np.mean(theta_abs[-min(25, len(theta_abs)):]))
+
+    return {
+        "peak_angle_deg": math.degrees(peak_value),
+        "peak_time": float(time_values[peak_idx]),
+        "steady_state_error_deg": math.degrees(steady_state_error),
+    }
+
+
+def run_controller(render=False, sleep_time=0.0, max_steps=200):
+    env = make_env()
+    observation = reset_env(env)
+
+    plant, a_value = pendulum_plant()
+    compensator, gain = make_compensator(a_value)
+    compensated_system = series(gain, compensator)
+
+    print("Plant:", plant)
+    print("Compensator:", compensator)
+    print("Gain:", gain)
+    print("Closed-loop poles:")
+    poles, zeros = pzmap(feedback(series(compensator, plant) * gain), plot=False)
+    print(poles)
+    print(zeros)
+
+    A_comp, B_comp, C_comp, D_comp = build_controller_state(compensated_system)
+    controller_state = np.zeros((A_comp.shape[0], 1))
+
+    theta_target = 0.0
+    time_values = []
+    theta_values = []
+    force_values = []
+    total_reward = 0.0
+
+    for step in range(max_steps):
+        theta = float(observation[2])
+        error = theta_target - theta
+        error_vec = np.array([[error]], dtype=float)
+
+        state_dot = A_comp @ controller_state + B_comp @ error_vec
+        # Negative sign matches the CartPole left/right action convention.
+        control_signal = -float((C_comp @ controller_state + D_comp @ error_vec)[0, 0])
+        controller_state = controller_state + state_dot * DT
+
+        action = 1 if control_signal > 0 else 0
+        env.unwrapped.force_mag = abs(float(np.clip(control_signal, -MAX_FORCE, MAX_FORCE)))
+        observation, reward, done, _ = step_env(env, action)
+
+        total_reward += reward
+        time_values.append(step * DT)
+        theta_values.append(theta)
+        force_values.append(control_signal)
+
+        if render:
+            env.render()
+            if sleep_time > 0:
+                time.sleep(sleep_time)
+
+        if done:
+            break
+
+    env.close()
+    metrics = evaluate_response(theta_values, time_values)
+    return {
+        "reward": total_reward,
+        "time": np.asarray(time_values),
+        "theta": np.asarray(theta_values),
+        "force": np.asarray(force_values),
+        "metrics": metrics,
+        "plant": plant,
+        "compensator": compensator,
+        "gain": gain,
+    }
+
+
+def plot_root_locus(plant, compensator):
+    plt.figure()
+    rlocus(plant)
+    plt.title("Original Plant Root Locus")
+    plt.figure()
+    rlocus(series(compensator, plant))
+    plt.title("Compensated Root Locus")
+    plt.show()
+
+
+if __name__ == "__main__":
+    result = run_controller(render=False)
+    print(f"Reward: {result['reward']:.0f}")
+    print("Metrics:", result["metrics"])
+    plot_root_locus(result["plant"], result["compensator"])

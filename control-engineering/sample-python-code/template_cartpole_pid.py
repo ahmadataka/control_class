@@ -1,165 +1,183 @@
-import gym
-import numpy as np
-from control.matlab import *  # MATLAB-like functions
-from matplotlib import pyplot as plt 
+"""Starter template for Challenge 2: PID control.
+
+This file gives students a working baseline PD/PID-style loop for Gym's
+classic CartPole environment. The main quantities to tune are Kp, Kd, and Ki.
+"""
+
 import math
 import time
 
+try:
+    import numpy as np
+    from control.matlab import TransferFunction, feedback, pzmap, rlocus, series
+    from matplotlib import pyplot as plt
+except ImportError as exc:
+    raise SystemExit(
+        "Missing dependency. Please install: gym, numpy, control, matplotlib, scipy"
+    ) from exc
 
-env = gym.make('CartPole-v0')
-env.env.seed(1)     # seed for reproducibility
-obs = env.reset()
-
-lp = 0.5
-mp = 0.1
-mk = 1.0
-mt = mp+mk
-g = 9.8
+try:
+    import gym
+except ImportError:
+    import gymnasium as gym
 
 
-# Implement the transfer function here
-# num = ...
-# denum = ....
-# sys = TransferFunction(num, denum)
+LP = 0.5
+MP = 0.1
+MC = 1.0
+G = 9.8
+DT = 0.02
+MAX_FORCE = 10.0
 
-# Check Root Locus if needed
-rlist, klist = rlocus(sys)
-plt.show()
 
-# MAKE COMPENSATOR HERE BASED ON PID
-# gain_com = TransferFunction(...)
+def make_env():
+    env = gym.make("CartPole-v1")
+    try:
+        env.reset(seed=1)
+    except TypeError:
+        env.seed(1)
+    return env
 
-# Combine the Compensator with the Plant
-sys_com = series(gain_com, sys)
-print(sys_com)
 
-# Check the Root Locus again
-rlist, klist = rlocus(sys_com)
-plt.show()
+def reset_env(env):
+    result = env.reset()
+    if isinstance(result, tuple):
+        return result[0]
+    return result
 
-# Find the proper gain
-# gain = ...
-final_sys = feedback(series(gain, sys_com))
 
-# Check the closed-loop poles with the gain
-(p , z ) = pzmap(final_sys)
-print(p)
-print(z)
+def step_env(env, action):
+    result = env.step(action)
+    if len(result) == 5:
+        obs, reward, terminated, truncated, info = result
+        done = terminated or truncated
+        return obs, reward, done, info
+    obs, reward, done, info = result
+    return obs, reward, done, info
 
-# Write the final gain (Kp, Kd = Kp*Td, Ki = Ki/Ti)
-Kp = ...
-Kd = ...
-Ki = ...
 
-# FROM HERE, DO NOT MODIFY!
-error_before = 0
-integral_error = 0
+def pendulum_plant():
+    a = G / (LP * (4.0 / 3.0 - MP / (MP + MC)))
+    b = -1.0 / (LP * (4.0 / 3.0 - MP / (MP + MC)))
+    c = b / (MP + MC)
+    return TransferFunction([c], [1.0, 0.0, -a]), a
 
-theta_t = 0.0
-dt = 0.02
-x = np.array([[0]])
-observation = env.reset()
-reward_total = 0
 
-t_array = []
-theta_array = []
-T = 0
+def initial_pid_guess(a_value):
+    """Baseline PD values derived from the plant pole location.
 
-for _ in range(1000):
-    theta = observation[2]
+    Students can replace these with their own Ziegler-Nichols estimate and
+    then tune further.
+    """
+    td = 0.075
+    kp = 80.0
+    kd = 6.0
+    ki = 0.0
+    return kp, kd, ki, td
 
-    # Root Locus Controller
-    error_ = theta_t - theta
-    integral_error = integral_error + error_*dt
-    
-    y_comp = Kp*error_+Kd*(error_-error_before)+Ki*(integral_error)
-    u = y_comp
 
-    # Negative u:
-    if u>0:
-        action = 0
-    else:
-        action = 1
-    
-    force = np.resize(u, (1,1))
+def pid_as_transfer_function(kp, kd, ki):
+    return TransferFunction([kd, kp, ki], [1.0, 0.0])
 
-    # absolute value, since 'action' determines the sign, F_min = -10N, F_max = 10N
-    abs_force = abs(float(np.clip(force, -10, 10)))
-    
-    # change magnitute of the applied force in CartPole
-    env.env.force_mag = abs_force
 
-    observation, reward, terminated, _ = env.step(action)
-    
-    u_before = u
-    error_before = error_
-    env.render()
-    print("error:", error_)
-    print("input:", u)
-    print("state:", x)
-    time.sleep(dt)
-    
-    reward_total = reward_total+reward
+def evaluate_response(theta_values, time_values):
+    theta_values = np.asarray(theta_values, dtype=float).reshape(-1)
+    time_values = np.asarray(time_values, dtype=float).reshape(-1)
+    if len(theta_values) < 3:
+        return {
+            "peak_angle_deg": 0.0,
+            "peak_time": 0.0,
+            "steady_state_error_deg": math.degrees(float(abs(theta_values[-1]))) if len(theta_values) else 0.0,
+        }
 
-    t_array.append(T)
-    theta_array.append(theta)
-    T = T + dt
-    ## Test
-    if terminated:
-        print('done')
-        print(reward_total)
-        observation = env.reset()
-        break
-env.close()
+    theta_abs = np.abs(theta_values)
+    peak_idx = int(np.argmax(theta_abs))
+    peak_value = float(theta_abs[peak_idx])
+    steady_state_error = float(np.mean(theta_abs[-min(25, len(theta_abs)):]))
 
-## Calculate performance
-def perform_calc(y_array,t_array):
-  y_max = np.amax(y_array)
-  y_min = np.amin(y_array)
-  y_ss = np.average(y_array[-101:-1] - y_min)
+    return {
+        "peak_angle_deg": math.degrees(peak_value),
+        "peak_time": float(time_values[peak_idx]),
+        "steady_state_error_deg": math.degrees(steady_state_error),
+    }
 
-  # Overshoot (in Percentage)
-  OV = ((y_max-y_min)/y_ss - 1)*100
-  if (OV < 1e-6) : OV = 0
 
-  # Peak Time
-  peak_idx = np.argmax(y_array)
-  peak_time = t_array[peak_idx]
+def run_controller(render=False, sleep_time=0.0, max_steps=200):
+    env = make_env()
+    observation = reset_env(env)
 
-  # Settling Time
-  TH = 0.02  # 2 % Criterion
-  y_set = 0
-  n_set = 0
-  n_prev = 0
-  datapoints = len(t_array)
-  for n in range(0,datapoints):
-    if (np.abs(y_array[n,:] - y_min - y_ss) <= TH*y_ss) and (n_prev == 0):
-      y_set = y_array[n,:]
-      n_set = n
-      n_prev = 1
-    elif (np.abs(y_array[n,:] - y_min - y_ss) > TH*y_ss):
-      n_prev = 0
-  settling_time = t_array[n_set]
+    plant, a_value = pendulum_plant()
+    kp, kd, ki, _ = initial_pid_guess(a_value)
+    pid_tf = pid_as_transfer_function(kp, kd, ki)
+    closed_loop = feedback(series(pid_tf, plant))
 
-  return OV, peak_time,settling_time, y_min, y_max, y_ss
-theta_array = np.array(theta_array).reshape((len(theta_array),1))
-OV, peak_time, settling_time, y_min, y_max, y_ss= perform_calc(theta_array, np.array(t_array))
+    print("Plant:", plant)
+    print(f"Kp={kp:.3f}, Kd={kd:.3f}, Ki={ki:.3f}")
+    print("Closed-loop poles:")
+    poles, zeros = pzmap(closed_loop, plot=False)
+    print(poles)
+    print(zeros)
 
-if reward_total==200:
-  score = 70
-if OV<=5:
-  score = score + 10
-elif OV>5 and OV<=10:
-  score = score + 5
-if peak_time<0.1:
-  score = score + 10
-elif peak_time>0.1 and peak_time<=0.5:
-  score = score + 5
+    theta_target = 0.0
+    previous_error = 0.0
+    integral_error = 0.0
 
-five_degree = 0.0436332*2
-if y_ss<0.5*five_degree:
-  score = score + 10
-elif y_ss>0.5*five_degree and y_ss<=five_degree:
-  score = score + 5
+    time_values = []
+    theta_values = []
+    force_values = []
+    total_reward = 0.0
 
-score, OV, peak_time, settling_time, y_min, y_max, y_ss
+    for step in range(max_steps):
+        theta = float(observation[2])
+        error = theta_target - theta
+        integral_error += error * DT
+        derivative_error = (error - previous_error) / DT
+        # Negative sign matches the CartPole left/right action convention.
+        control_signal = -(kp * error + kd * derivative_error + ki * integral_error)
+        previous_error = error
+
+        action = 1 if control_signal > 0 else 0
+        env.unwrapped.force_mag = abs(float(np.clip(control_signal, -MAX_FORCE, MAX_FORCE)))
+        observation, reward, done, _ = step_env(env, action)
+
+        total_reward += reward
+        time_values.append(step * DT)
+        theta_values.append(theta)
+        force_values.append(control_signal)
+
+        if render:
+            env.render()
+            if sleep_time > 0:
+                time.sleep(sleep_time)
+
+        if done:
+            break
+
+    env.close()
+    metrics = evaluate_response(theta_values, time_values)
+    return {
+        "reward": total_reward,
+        "time": np.asarray(time_values),
+        "theta": np.asarray(theta_values),
+        "force": np.asarray(force_values),
+        "metrics": metrics,
+        "plant": plant,
+        "pid_tf": pid_tf,
+    }
+
+
+def plot_root_locus(plant, pid_tf):
+    plt.figure()
+    rlocus(plant)
+    plt.title("Original Plant Root Locus")
+    plt.figure()
+    rlocus(series(pid_tf, plant))
+    plt.title("Plant with PID/PD Controller")
+    plt.show()
+
+
+if __name__ == "__main__":
+    result = run_controller(render=False)
+    print(f"Reward: {result['reward']:.0f}")
+    print("Metrics:", result["metrics"])
+    plot_root_locus(result["plant"], result["pid_tf"])

@@ -84,8 +84,11 @@ The Gym library uses the following command to perform the control:
     \item Pole angular velocity $\dot{\theta}$
   \end{itemize}
   \item In this challenge, we only care about the pole angle $\theta$.
-  \item Python example template:
-  \href{https://ugm365-my.sharepoint.com/:u:/g/personal/ahmad_ataka_ar_365_ugm_ac_id/EZzzlEmRObhIuFu98nK8ZfEBYhfpzQufIL4gzHpfmEQWKg?e=gjivGg}{Open SharePoint template link}
+  \item Local starter files in this repository:
+  \begin{itemize}
+    \item \texttt{control-engineering/sample-python-code/template\_cartpole\_classic.py}
+    \item \texttt{control-engineering/sample-python-code/template\_cartpole\_pid.py}
+  \end{itemize}
 \end{itemize}
 \end{frame}
 
@@ -133,6 +136,15 @@ Each group needs to submit the following files by the deadline:
   \item A Python code (\texttt{.py}) containing PID control
   \item A link to a video demonstrating the cart-pole movement using PID control
   \item No report is required
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Implementation Notes}
+\begin{itemize}
+  \item The provided starter files are runnable baselines, not final answers.
+  \item Students are expected to tune the controller parameters and explain their design choices.
+  \item The most important variables to inspect are pole angle $\theta$, control input $u$, and total reward.
+  \item Recommended Python packages: \texttt{gym}, \texttt{numpy}, \texttt{control}, \texttt{matplotlib}, and \texttt{scipy}.
 \end{itemize}
 \end{frame}
 
